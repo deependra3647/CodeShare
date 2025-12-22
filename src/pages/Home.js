@@ -117,7 +117,7 @@ const Home=()=>{
       </div>
     </div>
     <footer>
-      <h4>Built with 💛 &nbsp; by <a href="https://github.com/deependra3647/Code-Share">Deependra</a> </h4>
+      <h4>Built with 💛&nbsp; by <a href="https://github.com/deependra3647/CodeShare"> Sparx</a> </h4>
     </footer>
   </div>
 }

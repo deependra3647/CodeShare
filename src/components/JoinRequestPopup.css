@@ -1,0 +1,92 @@
+.joinRequestPopup {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: #1c1e29;
+  border: 2px solid #4aed88;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  min-width: 280px;
+  animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.joinRequestContent {
+  padding: 16px;
+}
+
+.joinRequestHeader {
+  margin-bottom: 12px;
+}
+
+.joinRequestHeader h4 {
+  margin: 0;
+  color: #4aed88;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.joinRequestBody {
+  margin-bottom: 16px;
+}
+
+.joinRequestBody p {
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.joinRequestActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.approveBtn,
+.denyBtn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 70px;
+}
+
+.approveBtn {
+  background: #4aed88;
+  color: #1c1e29;
+}
+
+.approveBtn:hover {
+  background: #3dd474;
+  transform: translateY(-1px);
+}
+
+.denyBtn {
+  background: #ff6b6b;
+  color: #fff;
+}
+
+.denyBtn:hover {
+  background: #ff5252;
+  transform: translateY(-1px);
+}
+
+.approveBtn:active,
+.denyBtn:active {
+  transform: translateY(0);
+}

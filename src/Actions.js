@@ -11,6 +11,9 @@ const ACTIONS = {
     PERMISSION_UPDATED: 'permission-updated',
     PERMISSION_DENIED: 'permission-denied',
     CLIENTS_UPDATED: 'clients-updated',
+    JOIN_REQUEST: 'join-request',
+    JOIN_APPROVED: 'join-approved',
+    JOIN_DENIED: 'join-denied',
 };
 
 module.exports = ACTIONS;

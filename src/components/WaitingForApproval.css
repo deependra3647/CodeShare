@@ -1,0 +1,69 @@
+.waitingForApproval {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #1c1e29;
+  color: #fff;
+}
+
+.waitingContent {
+  text-align: center;
+  padding: 40px;
+  background: #282a36;
+  border-radius: 10px;
+  border: 2px solid #4aed88;
+  max-width: 400px;
+  width: 90%;
+}
+
+.waitingIcon {
+  margin-bottom: 24px;
+}
+
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #333;
+  border-top: 4px solid #4aed88;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.waitingContent h2 {
+  color: #4aed88;
+  margin-bottom: 16px;
+  font-size: 24px;
+}
+
+.waitingContent p {
+  margin-bottom: 24px;
+  line-height: 1.5;
+  color: #ccc;
+}
+
+.cancelBtn {
+  background: #ff6b6b;
+  color: #fff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cancelBtn:hover {
+  background: #ff5252;
+  transform: translateY(-2px);
+}
+
+.cancelBtn:active {
+  transform: translateY(0);
+}

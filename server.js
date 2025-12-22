@@ -20,6 +20,7 @@ const userSocketMap = {};
 const roomAdminMap = {}; // Maps roomId to admin socketId
 const roomCodeMap = {}; // Maps roomId to current code content
 const roomWritePermissions = {}; // Maps roomId to { socketId: canWrite }
+const pendingJoinRequests = {}; // Maps requestId to { socketId, roomId, username }
 
 function getAllConnectedClients(roomId){
   // Map
@@ -70,51 +71,122 @@ io.on('connection', (socket) => {
   console.log('socket connected:', socket.id);
 
   socket.on(ACTIONS.JOIN, ({ roomId, username}) =>{
-    userSocketMap[socket.id] = username;
-    socket.join(roomId);
+    // Check if room exists and has an admin (not first user)
+    const roomExists = roomAdminMap[roomId] !== undefined;
     
-    // Set first user in room as admin
-    if (!roomAdminMap[roomId]) {
+    if (roomExists) {
+      // Room exists, need admin approval
+      const requestId = `${socket.id}-${Date.now()}`;
+      pendingJoinRequests[requestId] = {
+        socketId: socket.id,
+        roomId,
+        username,
+      };
+      
+      // Notify admin about join request
+      const adminSocketId = roomAdminMap[roomId];
+      io.to(adminSocketId).emit(ACTIONS.JOIN_REQUEST, {
+        requestId,
+        username,
+        socketId: socket.id,
+      });
+      
+      // Notify the requesting user that they're waiting for approval
+      socket.emit(ACTIONS.JOIN_REQUEST, {
+        message: 'Waiting for admin approval...',
+        waiting: true,
+      });
+    } else {
+      // First user in room, auto-join as admin
+      userSocketMap[socket.id] = username;
+      socket.join(roomId);
       roomAdminMap[roomId] = socket.id;
       roomWritePermissions[roomId] = {};
+      roomWritePermissions[roomId][socket.id] = true;
+      
+      const clients = getAllConnectedClients(roomId);
+      const currentCode = roomCodeMap[roomId] || null;
+      
+      socket.emit(ACTIONS.JOINED, {
+        clients,
+        username,
+        socketId: socket.id,
+        isAdmin: true,
+        canWrite: true,
+        code: currentCode,
+      });
+    }
+  });
+
+  socket.on(ACTIONS.JOIN_APPROVED, ({ requestId }) => {
+    const request = pendingJoinRequests[requestId];
+    if (!request) return;
+    
+    const { socketId, roomId, username } = request;
+    const targetSocket = io.sockets.sockets.get(socketId);
+    
+    if (!targetSocket) {
+      delete pendingJoinRequests[requestId];
+      return;
     }
     
-    // Initialize write permissions - admin has write by default, others need permission
-    const isAdmin = roomAdminMap[roomId] === socket.id;
+    // Add user to room
+    userSocketMap[socketId] = username;
+    targetSocket.join(roomId);
+    
+    // Initialize write permissions
+    const isAdmin = roomAdminMap[roomId] === socketId;
     if (!roomWritePermissions[roomId]) {
       roomWritePermissions[roomId] = {};
     }
     if (isAdmin) {
-      roomWritePermissions[roomId][socket.id] = true;
+      roomWritePermissions[roomId][socketId] = true;
     } else {
-      // Non-admins start without write permission
-      roomWritePermissions[roomId][socket.id] = false;
+      roomWritePermissions[roomId][socketId] = false;
     }
     
     const clients = getAllConnectedClients(roomId);
     const currentCode = roomCodeMap[roomId] || null;
     
-    clients.forEach(({socketId}) =>{
-      const isClientAdmin = roomAdminMap[roomId] === socketId;
-      const clientCanWrite = isClientAdmin || (roomWritePermissions[roomId] && roomWritePermissions[roomId][socketId] === true);
-      // Include code in JOINED event for the new user, null for others
-      const codeToSend = socketId === socket.id ? currentCode : null;
-      io.to(socketId).emit(ACTIONS.JOINED, {
+    // Notify all clients about the new user
+    clients.forEach(({socketId: clientSocketId}) => {
+      const isClientAdmin = roomAdminMap[roomId] === clientSocketId;
+      const clientCanWrite = isClientAdmin || (roomWritePermissions[roomId] && roomWritePermissions[roomId][clientSocketId] === true);
+      const codeToSend = clientSocketId === socketId ? currentCode : null;
+      io.to(clientSocketId).emit(ACTIONS.JOINED, {
         clients,
         username,
-        socketId: socket.id,
+        socketId: socketId,
         isAdmin: isClientAdmin,
         canWrite: clientCanWrite,
         code: codeToSend,
       });
     });
     
-    // Also send code change event after a small delay to ensure editor is ready
+    // Send code to new user
     if (currentCode) {
       setTimeout(() => {
-        socket.emit(ACTIONS.CODE_CHANGE, {code: currentCode});
+        targetSocket.emit(ACTIONS.CODE_CHANGE, {code: currentCode});
       }, 100);
     }
+    
+    delete pendingJoinRequests[requestId];
+  });
+
+  socket.on(ACTIONS.JOIN_DENIED, ({ requestId }) => {
+    const request = pendingJoinRequests[requestId];
+    if (!request) return;
+    
+    const { socketId } = request;
+    const targetSocket = io.sockets.sockets.get(socketId);
+    
+    if (targetSocket) {
+      targetSocket.emit(ACTIONS.JOIN_DENIED, {
+        message: 'Your request to join the room was denied by the admin.',
+      });
+    }
+    
+    delete pendingJoinRequests[requestId];
   });
 
   socket.on(ACTIONS.CODE_CHANGE, ({ roomId, code}) =>{
@@ -219,6 +291,14 @@ io.on('connection', (socket) => {
 
   socket.on('disconnecting', () => {
     const rooms = [...socket.rooms];
+    
+    // Clean up any pending join requests for this socket
+    Object.keys(pendingJoinRequests).forEach(requestId => {
+      if (pendingJoinRequests[requestId].socketId === socket.id) {
+        delete pendingJoinRequests[requestId];
+      }
+    });
+    
     rooms.forEach((roomId)=>{
       const wasAdmin = roomAdminMap[roomId] === socket.id;
       

@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import ACTIONS from "../Actions";
 import Client from "../components/Client";
 import Editor from "../components/Editor";
+import JoinRequestPopup from "../components/JoinRequestPopup";
+import WaitingForApproval from "../components/WaitingForApproval";
 import { initSocket } from "../socket";
 import {useLocation, useNavigate, Navigate,useParams} from "react-router-dom";
 
@@ -18,6 +20,9 @@ const EditorPage=()=>{
   const [clients,setClients]=useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [canWrite, setCanWrite] = useState(true);
+  const [joinRequest, setJoinRequest] = useState(null);
+  const [isWaitingForApproval, setIsWaitingForApproval] = useState(false);
+  const [hasJoined, setHasJoined] = useState(false);
 
 
   useEffect(() =>{
@@ -45,6 +50,8 @@ const EditorPage=()=>{
             console.log(`${username} joined`);
           }
           setClients(clients);
+          setHasJoined(true);
+          setIsWaitingForApproval(false);
           
           // Check if our permission changed in the clients list
           const currentClient = clients.find(
@@ -152,6 +159,32 @@ const EditorPage=()=>{
           }
         }
       );
+
+      // Listening for join request events
+      socketRef.current.on(
+        ACTIONS.JOIN_REQUEST,
+        ({ requestId, username, socketId, message, waiting }) => {
+          if (waiting) {
+            // User is waiting for approval
+            setIsWaitingForApproval(true);
+            toast.success(message || 'Waiting for admin approval...');
+          } else if (requestId && username) {
+            // Admin receiving join request
+            setJoinRequest({ requestId, username, socketId });
+            toast.success(`${username} wants to join your room`);
+          }
+        }
+      );
+
+      // Listening for join denied event
+      socketRef.current.on(
+        ACTIONS.JOIN_DENIED,
+        ({ message }) => {
+          setIsWaitingForApproval(false);
+          toast.error(message || 'Your request to join was denied.');
+          reactNavigator('/');
+        }
+      );
     };
     init();
     return () => {
@@ -162,6 +195,8 @@ const EditorPage=()=>{
       socketRef.current.off(ACTIONS.PERMISSION_DENIED);
       socketRef.current.off(ACTIONS.PERMISSION_UPDATED);
       socketRef.current.off(ACTIONS.CLIENTS_UPDATED);
+      socketRef.current.off(ACTIONS.JOIN_REQUEST);
+      socketRef.current.off(ACTIONS.JOIN_DENIED);
     }
   }, []);
 
@@ -233,12 +268,45 @@ const EditorPage=()=>{
     }
   }
 
+  function handleApproveJoin(requestId) {
+    if (isAdmin && socketRef.current) {
+      socketRef.current.emit(ACTIONS.JOIN_APPROVED, { requestId });
+      setJoinRequest(null);
+    }
+  }
+
+  function handleDenyJoin(requestId) {
+    if (isAdmin && socketRef.current) {
+      socketRef.current.emit(ACTIONS.JOIN_DENIED, { requestId });
+      setJoinRequest(null);
+    }
+  }
+
+  function handleCancelRequest() {
+    setIsWaitingForApproval(false);
+    reactNavigator('/');
+  }
+
   if(!location.state){
     return <Navigate to="/"/>;
   }
 
+  // Show waiting screen if user is waiting for approval
+  if (isWaitingForApproval && !hasJoined) {
+    return <WaitingForApproval onCancel={handleCancelRequest} />;
+  }
+
   return( 
   <div className="mainWrap">
+    {/* Join Request Popup for Admin */}
+    {isAdmin && joinRequest && (
+      <JoinRequestPopup 
+        request={joinRequest}
+        onApprove={handleApproveJoin}
+        onDeny={handleDenyJoin}
+      />
+    )}
+    
     <div className="aside">
       <div className="asideInner">
         <div className="logo">
